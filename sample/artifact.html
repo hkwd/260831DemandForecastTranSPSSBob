@@ -1,0 +1,442 @@
+
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>店舗別 販売数量モデル 分析レポート</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #1f2328;
+    background: #ffffff;
+    padding: 32px 16px 48px;
+  }
+  .container { max-width: 760px; margin: 0 auto; }
+  h1 {
+    font-size: 20px;
+    font-weight: 700;
+    border-bottom: 2px solid #3b82d4;
+    padding-bottom: 8px;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: #57606a;
+    font-size: 12px;
+    margin-bottom: 28px;
+  }
+  h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 28px 0 12px;
+    color: #1f2328;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h2 .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: #fff;
+  }
+  .badge-s1 { background: #3b82d4; }
+  .badge-s2 { background: #7c5cd8; }
+  h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #57606a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 18px 0 6px;
+  }
+
+  /* カードグリッド */
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .card {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card .label { font-size: 11px; color: #57606a; margin-bottom: 2px; }
+  .card .value { font-size: 22px; font-weight: 700; }
+  .card .note { font-size: 11px; color: #57606a; margin-top: 2px; }
+  .good { color: #1a7f4b; }
+  .warn { color: #c5760a; }
+  .bad  { color: #c0392b; }
+
+  /* 要因テーブル */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  th {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    padding: 7px 10px;
+    text-align: left;
+    font-weight: 600;
+    color: #57606a;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td {
+    border: 1px solid #e5e7eb;
+    padding: 7px 10px;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #fafbfc; }
+
+  /* 影響バー */
+  .bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .bar { height: 10px; border-radius: 3px; min-width: 4px; }
+  .bar-up   { background: #1a7f4b; }
+  .bar-down { background: #c0392b; }
+  .bar-val  { font-size: 11px; color: #57606a; white-space: nowrap; }
+
+  /* インサイトボックス */
+  .insight-box {
+    background: #f0f4ff;
+    border-left: 4px solid #3b82d4;
+    border-radius: 0 6px 6px 0;
+    padding: 12px 16px;
+    margin: 10px 0 0;
+    font-size: 13px;
+  }
+  .insight-box p + p { margin-top: 6px; }
+  .insight-box strong { color: #3b82d4; }
+
+  /* 比較テーブル */
+  .compare-table th.s1 { background: #eaf1fd; color: #3b82d4; }
+  .compare-table th.s2 { background: #f2eeff; color: #7c5cd8; }
+
+  /* 試せること */
+  .try-list { list-style: none; padding: 0; }
+  .try-list li {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    position: relative;
+    padding-left: 36px;
+  }
+  .try-list li::before {
+    content: attr(data-num);
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    font-weight: 700;
+    color: #3b82d4;
+    font-size: 13px;
+  }
+  .try-list li strong { display: block; margin-bottom: 3px; color: #1f2328; }
+
+  /* 注意書き */
+  .caution {
+    font-size: 11px;
+    color: #57606a;
+    background: #fffbe6;
+    border: 1px solid #f0d080;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin-top: 24px;
+  }
+
+  /* 区切り */
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 28px 0; }
+
+  footer {
+    margin-top: 40px;
+    padding-top: 12px;
+    border-top: 1px solid #e5e7eb;
+    text-align: center;
+    color: #57606a;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>店舗別 販売数量モデル 分析レポート</h1>
+  <div class="subtitle">データ：数量_Sum.spv ／ 対象：店舗1・店舗2 ／ 予測モデル：時系列分析（SPSS Modeler）</div>
+
+  
+  <h2><span class="badge badge-s2">店舗2</span> 店舗2 の特徴</h2>
+
+  <h3>予測の精度はどのくらいか</h3>
+  <div class="card-grid">
+    <div class="card">
+      <div class="label">当てはまりの良さ（R²）</div>
+      <div class="value good">96%</div>
+      <div class="note">販売数量の変動の96%をモデルが説明できている</div>
+    </div>
+    <div class="card">
+      <div class="label">平均的なズレ（MAPE）</div>
+      <div class="value warn">11.8%</div>
+      <div class="note">実績に対して平均±11.8%ほどの予測誤差がある</div>
+    </div>
+  </div>
+  <div class="card-grid">
+    <div class="card">
+      <div class="label">残差の偏り（Ljung-Box検定）</div>
+      <div class="value good">問題なし</div>
+      <div class="note">p値 0.317 → 予測しきれなかった規則的なパターンは残っていない</div>
+    </div>
+    <div class="card">
+      <div class="label">最大誤差（MAXAPE）</div>
+      <div class="value warn">最大 96%</div>
+      <div class="note">まれに大きく外れる日がある（平均は11.8%と良好）</div>
+    </div>
+  </div>
+  <div class="insight-box">
+    <p>店舗2は全体的に<strong>予測精度が高く</strong>、販売数量のパターンが安定していると考えられます。96%という当てはまりの高さは、この店舗の売上が比較的規則的に動いていることを示しています。</p>
+  </div>
+
+  <h3>売上に影響している要因（大きい順）</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>要因</th>
+        <th>プラス／マイナス</th>
+        <th>影響の大きさ</th>
+        <th>ひとことコメント</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>祝日フラグ</td>
+        <td style="color:#c0392b;font-weight:600">▼ 減少</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-down" style="width:70px"></div>
+            <span class="bar-val">係数 −1.41</span>
+          </div>
+        </td>
+        <td>祝日に販売数量が下がる傾向。4要因の中で最も大きな影響</td>
+      </tr>
+      <tr>
+        <td>販促フラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:55px"></div>
+            <span class="bar-val">係数 +1.11</span>
+          </div>
+        </td>
+        <td>販促施策の日は販売数量が増加。効果あり</td>
+      </tr>
+      <tr>
+        <td>長期休暇フラグ</td>
+        <td style="color:#c0392b;font-weight:600">▼ 減少</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-down" style="width:43px"></div>
+            <span class="bar-val">係数 −0.87</span>
+          </div>
+        </td>
+        <td>GW・お盆・年末年始などの大型連休に販売数量が落ちる可能性があります</td>
+      </tr>
+      <tr>
+        <td>イベントフラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:38px"></div>
+            <span class="bar-val">係数 +0.77</span>
+          </div>
+        </td>
+        <td>イベント開催日は販売数量が増加。販促と並び有効な施策</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="insight-box">
+    <p>店舗2では<strong>「祝日・長期休暇に売上が落ちやすく、販促・イベントで売上が上がりやすい」</strong>というはっきりした傾向があります。この傾向は統計的にも確かと判断されています。</p>
+  </div>
+
+  <hr />
+
+  
+  <h2><span class="badge badge-s1">店舗1</span> 店舗1 の特徴</h2>
+
+  <h3>予測の精度はどのくらいか</h3>
+  <div class="card-grid">
+    <div class="card">
+      <div class="label">当てはまりの良さ（R²）</div>
+      <div class="value warn">73%</div>
+      <div class="note">販売数量の変動の73%をモデルが説明できている</div>
+    </div>
+    <div class="card">
+      <div class="label">平均的なズレ（MAPE）</div>
+      <div class="value warn">11.2%</div>
+      <div class="note">実績に対して平均±11.2%ほどの予測誤差がある</div>
+    </div>
+  </div>
+  <div class="card-grid">
+    <div class="card">
+      <div class="label">残差の偏り（Ljung-Box検定）</div>
+      <div class="value bad">改善余地あり</div>
+      <div class="note">p値 0.00 → まだ拾いきれていないパターンが残っている可能性があります</div>
+    </div>
+    <div class="card">
+      <div class="label">最大誤差（MAXAPE）</div>
+      <div class="value bad">最大 224%</div>
+      <div class="note">ごく一部の日で非常に大きく外れることがある</div>
+    </div>
+  </div>
+  <div class="insight-box">
+    <p>店舗1は店舗2と比べて<strong>予測が難しく、売上の動きにブレが大きい</strong>特徴があります。モデルでは説明しきれない動きがある可能性があり、特定の日に大幅な想定外の変動が起きやすい状況といえます。</p>
+  </div>
+
+  <h3>売上に影響している要因（大きい順）</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>要因</th>
+        <th>プラス／マイナス</th>
+        <th>影響の大きさ</th>
+        <th>ひとことコメント</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>祝日フラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:62px"></div>
+            <span class="bar-val">係数 +0.77</span>
+          </div>
+        </td>
+        <td>祝日に販売数量が増える傾向。4要因の中で最も大きな影響</td>
+      </tr>
+      <tr>
+        <td>販促フラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:36px"></div>
+            <span class="bar-val">係数 +0.45</span>
+          </div>
+        </td>
+        <td>販促施策の日は販売数量が増加。効果あり</td>
+      </tr>
+      <tr>
+        <td>イベントフラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:19px"></div>
+            <span class="bar-val">係数 +0.24</span>
+          </div>
+        </td>
+        <td>イベント開催日は販売数量が増加。効果はあるが店舗2より小さい</td>
+      </tr>
+      <tr>
+        <td>長期休暇フラグ</td>
+        <td style="color:#1a7f4b;font-weight:600">▲ 増加</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar bar-up" style="width:18px"></div>
+            <span class="bar-val">係数 +0.23</span>
+          </div>
+        </td>
+        <td>長期休暇中に販売数量が増える。店舗2とは逆の傾向</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="insight-box">
+    <p>店舗1では<strong>祝日・長期休暇・販促・イベント、すべての要因がプラス</strong>に働いています。休日に人が集まりやすい立地にある可能性があります。特に祝日の効果が最も大きくなっています。</p>
+  </div>
+
+  <hr />
+
+  
+  <h2>2店舗の比較まとめ</h2>
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>比較ポイント</th>
+        <th class="s2">店舗2</th>
+        <th class="s1">店舗1</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>予測のしやすさ</td>
+        <td>安定していて予測しやすい（96%）</td>
+        <td>ブレが大きく予測が難しい（73%）</td>
+      </tr>
+      <tr>
+        <td>祝日の影響</td>
+        <td style="color:#c0392b">減少（−1.41）</td>
+        <td style="color:#1a7f4b">増加（+0.77）</td>
+      </tr>
+      <tr>
+        <td>長期休暇の影響</td>
+        <td style="color:#c0392b">減少（−0.87）</td>
+        <td style="color:#1a7f4b">増加（+0.23）</td>
+      </tr>
+      <tr>
+        <td>販促の効果</td>
+        <td style="color:#1a7f4b">大きい（+1.11）</td>
+        <td style="color:#1a7f4b">ある（+0.45）</td>
+      </tr>
+      <tr>
+        <td>イベントの効果</td>
+        <td style="color:#1a7f4b">大きい（+0.77）</td>
+        <td style="color:#1a7f4b">ある（+0.24）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <hr />
+
+  
+  <h2>店舗運営で試せそうなこと</h2>
+  <p style="font-size:13px;color:#57606a;margin-bottom:12px">※ モデルの傾向から考えられる施策候補です。効果は店舗の状況によって異なる可能性があります。</p>
+  <ul class="try-list">
+    <li data-num="1">
+      <strong>店舗2：祝日・長期休暇前に在庫を絞る</strong>
+      店舗2は祝日や長期休暇に販売が落ちやすいため、その直前に発注量や陳列量を調整することで、廃棄や在庫ロスを減らせる可能性があります。
+    </li>
+    <li data-num="2">
+      <strong>店舗2：祝日・長期休暇中に集中して販促を打つ</strong>
+      祝日に売上が落ちやすいにもかかわらず、販促・イベントの効果は確認されています。落ち込みを緩和するために、休日期間中の特売や催事を意識的に組み込んでみる価値がある可能性があります。
+    </li>
+    <li data-num="3">
+      <strong>店舗1：祝日・長期休暇に合わせて在庫・人員を手厚くする</strong>
+      店舗1は祝日・長期休暇に売上が増える傾向があります。この時期に品切れが起きないよう、発注量の上積みやシフト調整を検討する価値があります。
+    </li>
+    <li data-num="4">
+      <strong>両店舗：販促・イベントの効果を継続的に活用する</strong>
+      2店舗ともに販促とイベントは売上増加に結びついていることが示されています。効果の大きさは店舗2の方が高いですが、店舗1でも確かな効果が出ています。定期的な実施の維持を検討してみてください。
+    </li>
+    <li data-num="5">
+      <strong>店舗1：急激な変動への備えを強化する</strong>
+      店舗1は最大で予測の2倍以上の販売数量になることがある日があります。急な大量販売に対応できる在庫の余裕や補充のフローを見直しておく価値がある可能性があります。
+    </li>
+  </ul>
+
+  <div class="caution">
+    ※ このレポートはSPSS Modelerが出力した時系列予測モデルの結果に基づいています。データに記録されていない要因（天候・競合・商品構成の変化など）は考慮されていません。施策の実施前には現場の状況と合わせてご判断ください。
+  </div>
+
+</div>
+<footer>Made with IBM Bob</footer>
+</body>
+</html>
